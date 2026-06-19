@@ -29,10 +29,8 @@ def main() -> int:
         Resultado = Convertir_Pdf_A_Markdown(Ruta_Entrada, Carpeta_Salida)
         Resultados.append(Resultado)
         print(f"Markdown: {Resultado.Ruta_Markdown}")
-        print(f"Paginas: {Resultado.Paginas_Procesadas}/{Resultado.Total_Paginas}")
+        print(f"Paginas: {Resultado.Total_Paginas}")
         print(f"Palabras: {Resultado.Total_Palabras}")
-        print()
-        print(Resultado.Texto_Reporte, end="")
         print()
 
     _Imprimir_Resumen(Resultados, Carpeta_Salida)

@@ -3,9 +3,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pymupdf
+
 
 class ConversionPdfTests(unittest.TestCase):
-    def test_s1_convierte_pdf_generado_a_markdown_y_reporte_terminal(self):
+    def test_convierte_pdf_generado_a_markdown(self):
         from src.conversor_pdf import Convertir_Pdf_A_Markdown, Crear_Pdf_Prueba
 
         with tempfile.TemporaryDirectory() as Carpeta_Temporal:
@@ -18,28 +20,41 @@ class ConversionPdfTests(unittest.TestCase):
             Texto_Markdown = Resultado.Ruta_Markdown.read_text(encoding="utf-8")
 
             self.assertTrue(Resultado.Ruta_Markdown.exists())
-            self.assertFalse((Ruta_Salida / "entrada_reporte_revision.md").exists())
-            self.assertIn("Reporte de revision Codex", Resultado.Texto_Reporte)
             self.assertEqual("# Titulo de prueba", Texto_Markdown.splitlines()[0])
             self.assertIn("Contenido academico limpio.", Texto_Markdown)
-            self.assertGreater(Resultado.Total_Paginas, 0)
+            self.assertEqual(1, Resultado.Total_Paginas)
             self.assertGreater(Resultado.Total_Palabras, 0)
-            self.assertTrue((Path.cwd() / "Informes" / "FUNCIONALIDADES.yaml").exists())
-            self.assertFalse((Path.cwd() / "Contenido").exists())
 
-    def test_genera_reporte_revision_en_terminal(self):
-        from src.reporte_revision import Generar_Reporte_Revision
+    def test_no_recorta_paginas_secciones_lineas_repetidas_ni_numeros(self):
+        from src.conversor_pdf import Convertir_Pdf_A_Markdown
 
         with tempfile.TemporaryDirectory() as Carpeta_Temporal:
             Ruta_Temporal = Path(Carpeta_Temporal)
-            Ruta_Markdown = Ruta_Temporal / "archivo.md"
-            Ruta_Reporte = Ruta_Temporal / "reporte.md"
-            Ruta_Markdown.write_text("# Titulo\n\nTexto academico suficiente para revisar.\n", encoding="utf-8")
+            Ruta_Pdf = Ruta_Temporal / "entrada_larga.pdf"
+            Documento = pymupdf.open()
+            Textos = [
+                ["Prefacio que debe conservarse", "1"],
+                ["Indice que debe conservarse", "2"],
+                ["Encabezado repetido largo", "Capitulo con references dentro del contenido", "3"],
+                ["Encabezado repetido largo", "Bibliografia comentada que debe conservarse", "4"],
+                ["Encabezado repetido largo", "Cierre que tambien debe conservarse", "5"],
+            ]
+            for Lineas in Textos:
+                Pagina = Documento.new_page()
+                Posicion_Y = 72
+                for Linea in Lineas:
+                    Pagina.insert_text((72, Posicion_Y), Linea, fontsize=12)
+                    Posicion_Y += 24
+            Documento.save(Ruta_Pdf)
+            Documento.close()
 
-            Reporte = Generar_Reporte_Revision(Ruta_Markdown, 1, 1, 6, 2)
+            Resultado = Convertir_Pdf_A_Markdown(Ruta_Pdf, Ruta_Temporal / "salida")
+            Texto_Markdown = Resultado.Ruta_Markdown.read_text(encoding="utf-8")
 
-            self.assertFalse(Ruta_Reporte.exists())
-            self.assertIn("Reporte de revision Codex", Reporte.Texto_Reporte)
+            self.assertEqual(5, Resultado.Total_Paginas)
+            for Lineas in Textos:
+                for Linea in Lineas:
+                    self.assertIn(Linea, Texto_Markdown)
 
     def test_cli_sin_gui_convierte_pdf(self):
         from src.cli import main
@@ -56,8 +71,6 @@ class ConversionPdfTests(unittest.TestCase):
 
             self.assertEqual(Codigo, 0)
             self.assertTrue((Ruta_Salida / "entrada.md").exists())
-            self.assertFalse((Ruta_Salida / "entrada_reporte_revision.md").exists())
-
 
     def test_cli_sin_gui_convierte_multiples_pdf_al_mismo_output(self):
         from src.cli import main
@@ -88,8 +101,6 @@ class ConversionPdfTests(unittest.TestCase):
             self.assertEqual(Codigo, 0)
             self.assertTrue((Ruta_Salida / "entrada_uno.md").exists())
             self.assertTrue((Ruta_Salida / "entrada_dos.md").exists())
-            self.assertFalse((Ruta_Salida / "entrada_uno_reporte_revision.md").exists())
-            self.assertFalse((Ruta_Salida / "entrada_dos_reporte_revision.md").exists())
 
     def test_heuristicas_de_titulo_y_ecuacion(self):
         from src import conversor_pdf
@@ -114,22 +125,6 @@ class ConversionPdfTests(unittest.TestCase):
         self.assertIn("# Titulo uno", Lineas)
         self.assertIn("## Titulo dos", Lineas)
         self.assertNotIn("# Titulo dos", Lineas)
-
-    def test_elimina_lineas_repetidas_largas(self):
-        from src import conversor_pdf
-
-        Paginas = [
-            ["Encabezado repetido largo", "Contenido 1", "1"],
-            ["Encabezado repetido largo", "Contenido 2", "2"],
-            ["Encabezado repetido largo", "Contenido 3", "3"],
-            ["Encabezado repetido largo", "Contenido 4", "4"],
-        ]
-        Repetidas = conversor_pdf._Detectar_Lineas_Repetidas(Paginas)
-        Limpias = conversor_pdf._Limpiar_Lineas_Pagina(Paginas[0], Repetidas)
-
-        self.assertIn("encabezado repetido largo", Repetidas)
-        self.assertNotIn("Encabezado repetido largo", Limpias)
-        self.assertNotIn("1", Limpias)
 
     def test_normaliza_acentos_y_cortes_de_linea_pdf(self):
         from src import conversor_pdf
