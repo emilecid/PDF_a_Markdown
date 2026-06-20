@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import re
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
+from io import StringIO
 from pathlib import Path
 
 import pymupdf
@@ -9,22 +11,13 @@ import pymupdf
 
 @dataclass(frozen=True)
 class ResultadoConversion:
-    Ruta_Markdown: Path
+    Ruta_Markdown: Path | None
     Total_Paginas: int
+    Paginas_Generables: int
+    Paginas_Perdidas: list[int]
     Total_Palabras: int
     Total_Lineas: int
-
-
-def Crear_Pdf_Prueba(Ruta_Pdf: Path, Titulo: str, Cuerpo: str) -> Path:
-    """Crea PDF pequeno para pruebas sin depender de archivos externos."""
-    Ruta_Pdf.parent.mkdir(parents=True, exist_ok=True)
-    Documento = pymupdf.open()
-    Pagina = Documento.new_page()
-    Pagina.insert_text((72, 72), Titulo, fontsize=18)
-    Pagina.insert_text((72, 110), Cuerpo, fontsize=11)
-    Documento.save(Ruta_Pdf)
-    Documento.close()
-    return Ruta_Pdf
+    Mensaje_Error: str | None = None
 
 
 def Convertir_Pdf_A_Markdown(Ruta_Pdf: Path, Carpeta_Salida: Path) -> ResultadoConversion:
@@ -42,11 +35,29 @@ def Convertir_Pdf_A_Markdown(Ruta_Pdf: Path, Carpeta_Salida: Path) -> ResultadoC
 
     Documento = pymupdf.open(Ruta_Pdf)
     try:
-        Paginas_Texto: list[list[str]] = [_Extraer_Lineas_Pagina(Pagina) for Pagina in Documento]
-        Texto_Markdown: str = _Formatear_Markdown(Paginas_Texto, Ruta_Pdf.stem)
+        Paginas: list[list[str]] = [_Extraer_Elementos_Pagina(Pagina) for Pagina in Documento]
     finally:
         Documento.close()
 
+    Paginas_Perdidas: list[int] = [
+        Numero_Pagina
+        for Numero_Pagina, Elementos in enumerate(Paginas, start=1)
+        if not Elementos
+    ]
+    Paginas_Generables: int = len(Paginas) - len(Paginas_Perdidas)
+
+    if Paginas_Generables == 0:
+        return ResultadoConversion(
+            Ruta_Markdown=None,
+            Total_Paginas=len(Paginas),
+            Paginas_Generables=0,
+            Paginas_Perdidas=Paginas_Perdidas,
+            Total_Palabras=0,
+            Total_Lineas=0,
+            Mensaje_Error="No se pudo identificar texto generable en el PDF.",
+        )
+
+    Texto_Markdown: str = _Formatear_Markdown(Paginas, Ruta_Pdf.stem)
     Texto_Markdown = _Reparar_Cortes_Palabras(Texto_Markdown)
     Ruta_Markdown.write_text(Texto_Markdown, encoding="utf-8")
     Total_Palabras: int = len(re.findall(r"\b\w+\b", Texto_Markdown, flags=re.UNICODE))
@@ -54,14 +65,47 @@ def Convertir_Pdf_A_Markdown(Ruta_Pdf: Path, Carpeta_Salida: Path) -> ResultadoC
 
     return ResultadoConversion(
         Ruta_Markdown=Ruta_Markdown,
-        Total_Paginas=len(Paginas_Texto),
+        Total_Paginas=len(Paginas),
+        Paginas_Generables=Paginas_Generables,
+        Paginas_Perdidas=Paginas_Perdidas,
         Total_Palabras=Total_Palabras,
         Total_Lineas=Total_Lineas,
     )
 
 
+def _Extraer_Elementos_Pagina(Pagina) -> list[str]:
+    Elementos: list[str] = []
+    Elementos.extend(_Extraer_Tablas_Pagina(Pagina))
+    Lineas: list[str] = _Extraer_Lineas_Pagina(Pagina)
+    Elementos.extend(_Formatear_Tablas_No_Detectadas(Lineas))
+    return Elementos
+
+
+def _Extraer_Tablas_Pagina(Pagina) -> list[str]:
+    if not hasattr(Pagina, "find_tables"):
+        return []
+
+    try:
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            Buscador_Tablas = Pagina.find_tables()
+    except Exception:
+        return []
+
+    Tablas: list = list(getattr(Buscador_Tablas, "tables", []) or [])
+    Markdown_Tablas: list[str] = []
+    for Tabla in Tablas:
+        Markdown_Tabla: str = ""
+        if hasattr(Tabla, "to_markdown"):
+            Markdown_Tabla = str(Tabla.to_markdown()).strip()
+        if not Markdown_Tabla and hasattr(Tabla, "extract"):
+            Markdown_Tabla = _Convertir_Filas_A_Markdown(Tabla.extract())
+        if Markdown_Tabla:
+            Markdown_Tablas.append(Markdown_Tabla)
+    return Markdown_Tablas
+
+
 def _Extraer_Lineas_Pagina(Pagina) -> list[str]:
-    Bloques = Pagina.get_text("blocks", sort=True) or []
+    Bloques: list = Pagina.get_text("blocks", sort=True) or []
     Lineas: list[str] = []
     for Bloque in Bloques:
         Texto_Bloque: str = str(Bloque[4])
@@ -109,9 +153,7 @@ def _Formatear_Markdown(Paginas: list[list[str]], Titulo_Documento: str) -> str:
             Lineas_Markdown.append("")
 
     Texto: str = "\n".join(Lineas_Markdown).strip()
-    if not Texto:
-        Texto = f"# {Titulo_Documento}\n\nNo se pudo extraer texto util del PDF."
-    elif not Texto.startswith("#"):
+    if not Texto.startswith("#"):
         Texto = f"# {Titulo_Documento}\n\n{Texto}"
     return Texto + "\n"
 
@@ -129,9 +171,79 @@ def _Es_Titulo(Linea: str) -> bool:
 
 
 def _Es_Ecuacion(Linea: str) -> bool:
-    Tiene_Simbolo: bool = any(Simbolo in Linea for Simbolo in ("=", "∑", "∫", "√", "≤", "≥"))
+    Tiene_Simbolo: bool = any(
+        Simbolo in Linea
+        for Simbolo in ("=", "∑", "∫", "√", "≤", "≥", "\\sum", "\\int", "\\frac", "^", "_")
+    )
     Pocas_Palabras: bool = len(Linea.split()) <= 12
     return Tiene_Simbolo and Pocas_Palabras
+
+
+def _Formatear_Tablas_No_Detectadas(Lineas: list[str]) -> list[str]:
+    Elementos: list[str] = []
+    Indice: int = 0
+    while Indice < len(Lineas):
+        if not _Parece_Fila_Tabla(Lineas[Indice]):
+            Elementos.append(Lineas[Indice])
+            Indice += 1
+            continue
+
+        Filas_Tabla: list[list[str]] = []
+        while Indice < len(Lineas) and _Parece_Fila_Tabla(Lineas[Indice]):
+            Filas_Tabla.append(_Separar_Columnas(Lineas[Indice]))
+            Indice += 1
+
+        if len(Filas_Tabla) >= 2 and _Columnas_Similares(Filas_Tabla):
+            Elementos.append(_Convertir_Filas_A_Aviso_Pipes(Filas_Tabla))
+        else:
+            Elementos.extend([" | ".join(Fila) for Fila in Filas_Tabla])
+    return Elementos
+
+
+def _Parece_Fila_Tabla(Linea: str) -> bool:
+    Columnas: list[str] = _Separar_Columnas(Linea)
+    return len(Columnas) >= 2
+
+
+def _Separar_Columnas(Linea: str) -> list[str]:
+    Linea = Linea.strip().strip("|")
+    if "|" in Linea:
+        return [Columna.strip() for Columna in Linea.split("|") if Columna.strip()]
+    if ";" in Linea:
+        return [Columna.strip() for Columna in Linea.split(";") if Columna.strip()]
+    if "," in Linea:
+        return [Columna.strip() for Columna in Linea.split(",") if Columna.strip()]
+    return [Columna.strip() for Columna in re.split(r"\s{2,}", Linea) if Columna.strip()]
+
+
+def _Columnas_Similares(Filas: list[list[str]]) -> bool:
+    Cantidades: list[int] = [len(Fila) for Fila in Filas]
+    return max(Cantidades) - min(Cantidades) <= 1
+
+
+def _Convertir_Filas_A_Aviso_Pipes(Filas: list[list[str]]) -> str:
+    return "Nota: Aquí va una tabla con el contenido:\n\n" + _Convertir_Filas_A_Markdown(Filas)
+
+
+def _Convertir_Filas_A_Markdown(Filas: list[list[str]]) -> str:
+    Filas_Limpias: list[list[str]] = [
+        [str(Celda or "").strip() for Celda in Fila]
+        for Fila in Filas
+        if any(str(Celda or "").strip() for Celda in Fila)
+    ]
+    if not Filas_Limpias:
+        return ""
+
+    Total_Columnas: int = max(len(Fila) for Fila in Filas_Limpias)
+    Filas_Normalizadas: list[list[str]] = [
+        Fila + [""] * (Total_Columnas - len(Fila))
+        for Fila in Filas_Limpias
+    ]
+    Encabezado: list[str] = Filas_Normalizadas[0]
+    Separador: list[str] = ["---"] * Total_Columnas
+    Cuerpo: list[list[str]] = Filas_Normalizadas[1:]
+    Filas_Markdown: list[list[str]] = [Encabezado, Separador, *Cuerpo]
+    return "\n".join("| " + " | ".join(Fila) + " |" for Fila in Filas_Markdown)
 
 
 def _Normalizar_Espacios(Texto: str) -> str:

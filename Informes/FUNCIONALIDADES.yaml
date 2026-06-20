@@ -1,0 +1,37 @@
+funcionalidades:
+  - id: seleccion_varios_pdf
+    nombre: Seleccion de uno o varios PDF por CLI o explorador de archivos en Main/Input
+    estado: terminado
+    funciones: [main, _Seleccionar_Rutas_Gui]
+    tests: [test_cli_sin_gui_convierte_pdf, test_cli_sin_gui_convierte_multiples_pdf_al_mismo_output]
+    bug_presente: null
+  - id: conversion_pdf_a_markdown
+    nombre: Conversion de PDF digital a Markdown con mismo nombre del PDF
+    estado: terminado
+    funciones: [Convertir_Pdf_A_Markdown, _Extraer_Elementos_Pagina, _Extraer_Lineas_Pagina, _Formatear_Markdown]
+    tests: [test_convierte_pdf_generado_a_markdown, test_pdf_real_de_main_input_se_convierte_en_cache_test]
+    bug_presente: null
+  - id: tablas
+    nombre: Deteccion automatica de tablas y aviso con pipes para tablas no detectadas
+    estado: terminado
+    funciones: [_Extraer_Tablas_Pagina, _Formatear_Tablas_No_Detectadas, _Convertir_Filas_A_Markdown, _Convertir_Filas_A_Aviso_Pipes]
+    tests: [test_tabla_no_detectada_se_deja_como_aviso_pipes]
+    bug_presente: null
+  - id: matematicas
+    nombre: Identificacion basica de ecuaciones y elementos matematicos
+    estado: terminado
+    funciones: [_Es_Ecuacion]
+    tests: [test_heuristicas_de_titulo_y_ecuacion]
+    bug_presente: null
+  - id: informe_consola
+    nombre: Informe por consola en una sola linea con nombre, paginas, porcentaje, faltantes y palabras
+    estado: terminado
+    funciones: [Convertir_Pdf_A_Markdown, _Imprimir_Resultado, _Calcular_Porcentaje_Procesado]
+    tests: [test_cli_sin_gui_convierte_pdf, test_cli_informa_pdf_sin_paginas_detectables, test_pdf_sin_paginas_generables_no_crea_markdown]
+    bug_presente: null
+  - id: no_recorte_contenido
+    nombre: Conservacion de paginas, secciones, numeros y lineas repetidas
+    estado: terminado
+    funciones: [Convertir_Pdf_A_Markdown, _Extraer_Lineas_Pagina]
+    tests: [test_no_recorta_paginas_secciones_lineas_repetidas_ni_numeros]
+    bug_presente: null
