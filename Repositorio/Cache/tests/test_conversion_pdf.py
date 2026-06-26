@@ -1,6 +1,5 @@
 import tempfile
 import unittest
-import shutil
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -9,7 +8,6 @@ import pymupdf
 
 
 RUTA_RAIZ: Path = Path(__file__).resolve().parents[3]
-RUTA_INPUT: Path = RUTA_RAIZ / "Main" / "Input"
 RUTA_CACHE_TEST: Path = RUTA_RAIZ / "Repositorio" / "Cache" / "Test"
 
 
@@ -159,22 +157,19 @@ class ConversionPdfTests(unittest.TestCase):
             self.assertTrue((Ruta_Salida / "entrada_uno.md").exists())
             self.assertTrue((Ruta_Salida / "entrada_dos.md").exists())
 
-    def test_pdf_real_de_main_input_se_convierte_en_cache_test(self):
+    def test_pdf_generado_en_cache_test_se_convierte(self):
         from src.conversor_pdf import Convertir_Pdf_A_Markdown
 
-        Archivos_Pdf: list[Path] = sorted(RUTA_INPUT.glob("*.pdf"))
-        self.assertTrue(Archivos_Pdf, "Debe existir al menos un PDF en Main/Input para testing.")
-
         Ruta_Salida: Path = RUTA_CACHE_TEST / "salida_pdf_real"
-        if Ruta_Salida.exists():
-            shutil.rmtree(Ruta_Salida)
+        Ruta_Pdf: Path = RUTA_CACHE_TEST / "entrada_realista.pdf"
+        Crear_Pdf_Prueba(Ruta_Pdf, "Documento realista", "Contenido suficiente para validar conversion completa con varias palabras.")
 
-        Resultado = Convertir_Pdf_A_Markdown(Archivos_Pdf[0], Ruta_Salida)
+        Resultado = Convertir_Pdf_A_Markdown(Ruta_Pdf, Ruta_Salida)
         Texto_Markdown: str = Resultado.Ruta_Markdown.read_text(encoding="utf-8")
 
         self.assertTrue(Resultado.Ruta_Markdown.exists())
         self.assertGreater(Resultado.Total_Paginas, 0)
-        self.assertGreater(Resultado.Total_Palabras, 20)
+        self.assertGreater(Resultado.Total_Palabras, 8)
         self.assertIn("#", Texto_Markdown)
 
     def test_heuristicas_de_titulo_y_ecuacion(self):

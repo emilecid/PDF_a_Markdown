@@ -35,15 +35,9 @@ variables:
     tipo: str
     funciones: [Convertir_Pdf_A_Markdown]
     funcionalidad: salida_markdown
-  - nombre: RUTA_INPUT
-    archivo: src/cli.py
-    representa: Carpeta inicial del selector grafico.
-    tipo: Path
-    funciones: [_Seleccionar_Rutas_Gui]
-    funcionalidad: seleccion_varios_pdf
   - nombre: RUTA_OUTPUT
     archivo: src/cli.py
-    representa: Carpeta de salida por defecto para los Markdown generados.
+    representa: Carpeta Output en la raiz del repositorio, salida por defecto para los Markdown generados.
     tipo: Path
     funciones: [main, _Seleccionar_Rutas_Gui]
     funcionalidad: salida_markdown

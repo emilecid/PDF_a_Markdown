@@ -64,7 +64,7 @@ funciones:
     funcionalidad: seleccion_varios_pdf
   - nombre: _Seleccionar_Rutas_Gui
     archivo: src/cli.py
-    representa: Abre selector grafico en Main/Input para elegir uno o mas PDF.
+    representa: Abre selector grafico en la raiz del repositorio para elegir uno o mas PDF.
     entrada: [Rutas_Entrada, Carpeta_Salida]
     salida: tuple[list[Path], Path | None]
     variables: [Raiz, Seleccion_Pdf]

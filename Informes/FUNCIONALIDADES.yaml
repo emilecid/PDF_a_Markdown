@@ -1,6 +1,6 @@
 funcionalidades:
   - id: seleccion_varios_pdf
-    nombre: Seleccion de uno o varios PDF por CLI o explorador de archivos en Main/Input
+    nombre: Seleccion de uno o varios PDF por CLI o explorador de archivos desde la raiz del repositorio
     estado: terminado
     funciones: [main, _Seleccionar_Rutas_Gui]
     tests: [test_cli_sin_gui_convierte_pdf, test_cli_sin_gui_convierte_multiples_pdf_al_mismo_output]
@@ -9,7 +9,7 @@ funcionalidades:
     nombre: Conversion de PDF digital a Markdown con mismo nombre del PDF
     estado: terminado
     funciones: [Convertir_Pdf_A_Markdown, _Extraer_Elementos_Pagina, _Extraer_Lineas_Pagina, _Formatear_Markdown]
-    tests: [test_convierte_pdf_generado_a_markdown, test_pdf_real_de_main_input_se_convierte_en_cache_test]
+    tests: [test_convierte_pdf_generado_a_markdown, test_pdf_generado_en_cache_test_se_convierte]
     bug_presente: null
   - id: tablas
     nombre: Deteccion automatica de tablas y aviso con pipes para tablas no detectadas

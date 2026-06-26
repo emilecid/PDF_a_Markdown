@@ -2,7 +2,9 @@ Instrucciones/
 .DS_Store
 __pycache__/
 *.pyc
-Main/Output/
 Repositorio/Cache/Test/
 Repositorio/Cache/pycache/
 Repositorio/Cache/pycache_runtime/
+
+Output/*
+!Output/.gitkeep

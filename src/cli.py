@@ -7,8 +7,7 @@ from src.conversor_pdf import Convertir_Pdf_A_Markdown, ResultadoConversion
 
 
 RUTA_RAIZ: Path = Path(__file__).resolve().parents[1]
-RUTA_INPUT: Path = RUTA_RAIZ / "Main" / "Input"
-RUTA_OUTPUT: Path = RUTA_RAIZ / "Main" / "Output"
+RUTA_OUTPUT: Path = RUTA_RAIZ / "Output"
 
 
 def main() -> int:
@@ -77,7 +76,7 @@ def _Seleccionar_Rutas_Gui(
     if not Rutas_Entrada:
         Seleccion_Pdf: tuple[str, ...] = filedialog.askopenfilenames(
             title="Seleccionar uno o mas PDF",
-            initialdir=RUTA_INPUT,
+            initialdir=RUTA_RAIZ,
             filetypes=[("PDF", "*.pdf")],
         )
         Rutas_Entrada = [Path(Ruta) for Ruta in Seleccion_Pdf]
